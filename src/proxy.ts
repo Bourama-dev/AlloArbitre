@@ -54,6 +54,17 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/espace", request.nextUrl));
   }
 
+  // Compte créé avec identifiants : mot de passe provisoire à remplacer avant tout.
+  if (
+    isLoggedIn &&
+    user?.app_metadata?.role === "ARBITRE" &&
+    user.app_metadata.mustChangePassword === true &&
+    !path.startsWith("/espace/nouveau-mot-de-passe") &&
+    !path.startsWith("/auth/")
+  ) {
+    return NextResponse.redirect(new URL("/espace/nouveau-mot-de-passe", request.nextUrl));
+  }
+
   if (!isLoggedIn && !isAuthRoute && !isRefereePublicRoute) {
     const loginUrl = new URL("/login", request.nextUrl);
     loginUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);

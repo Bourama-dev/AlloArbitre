@@ -208,7 +208,11 @@ export async function resetRefereePassword(license: string, birthDate: string, p
   if (!profile) {
     return { ok: false, error: "Aucun compte à réinitialiser : activez d'abord votre compte." };
   }
-  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, { password });
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, {
+    password,
+    // app_metadata est fusionné par GoTrue, mais on renvoie rôle et fiche par prudence : sans eux le compte perdrait son accès.
+    app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: false },
+  });
   if (updateError) {
     console.error("[referee-auth] reset mot de passe :", updateError.message);
     return { ok: false, error: "Réinitialisation impossible pour le moment. Contactez votre répartiteur." };
@@ -256,7 +260,10 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
   const login = referee.licenseNumber?.trim() || (profile?.email as string | undefined) || loginEmailOf(referee);
 
   if (profile) {
-    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, { password });
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, {
+      password,
+      app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true },
+    });
     if (updateError) {
       console.error("[referee-auth] reset identifiants :", updateError.message);
       return { ok: false, error: "Réinitialisation impossible pour le moment." };
@@ -272,7 +279,8 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
     email,
     password,
     email_confirm: true,
-    app_metadata: { role: "ARBITRE", refereeId: referee.id },
+    // Mot de passe provisoire : changement imposé à la première connexion (proxy.ts).
+    app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true },
     user_metadata: { name: `${referee.firstName} ${referee.lastName}` },
   });
   if (createError || !created.user) {
