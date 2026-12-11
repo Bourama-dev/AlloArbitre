@@ -13,6 +13,8 @@ import { formatDateTimeFr, formatDateOnlyFr } from "@/lib/dates";
 import { SubmitButton } from "@/components/submit-button";
 import { computeSeasonStats, currentSeasonStartYear, season } from "@/lib/stats";
 import { PersonalLinkButton } from "@/components/personal-link-button";
+import { CredentialsButton } from "@/components/credentials-button";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,11 @@ export default async function RefereeSheetPage({
   const { referee, upcoming, past, currentLoad, unavailability } = sheet;
   const seasonStats = await computeSeasonStats(season(currentSeasonStartYear()), { cd45Only: false, refereeId: id });
   const mine = seasonStats.referees[0];
+  const { count: accountCount } = await supabaseAdmin
+    .from("Profile")
+    .select("id", { count: "exact", head: true })
+    .eq("refereeId", id)
+    .eq("role", "ARBITRE");
 
   async function addPunctualAction(formData: FormData) {
     "use server";
@@ -172,7 +179,12 @@ export default async function RefereeSheetPage({
 
       <section className="card p-4">
         <h2 className="text-sm font-semibold text-[var(--foreground)] mb-2">Accès à l&apos;espace arbitre</h2>
-        <PersonalLinkButton refereeId={referee.id} firstName={referee.firstName} />
+        <div className="space-y-4">
+          <CredentialsButton refereeId={referee.id} firstName={referee.firstName} hasAccount={(accountCount ?? 0) > 0} />
+          <div className="border-t border-[var(--border)] pt-3">
+            <PersonalLinkButton refereeId={referee.id} firstName={referee.firstName} />
+          </div>
+        </div>
       </section>
 
       {mine && (

@@ -14,6 +14,7 @@
  * serveur, jamais modifiable par l'utilisateur) : le trigger handle_new_user
  * lui donne le rôle ARBITRE, et le proxy le cantonne à /espace.
  */
+import { randomInt } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -213,4 +214,71 @@ export async function resetRefereePassword(license: string, birthDate: string, p
     return { ok: false, error: "Réinitialisation impossible pour le moment. Contactez votre répartiteur." };
   }
   return { ok: true, email: profile.email as string };
+}
+
+// Sans 0/O, 1/l/I : mot de passe lu à voix haute ou recopié depuis WhatsApp sans ambiguïté.
+const PASSWORD_ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generatePassword(length = 12): string {
+  return Array.from({ length }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
+}
+
+export type CredentialsResult =
+  | { ok: true; login: string; password: string; created: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Alternative au lien personnel : le répartiteur crée le compte de l'arbitre
+ * (ou réinitialise son mot de passe s'il existe déjà) avec un mot de passe
+ * généré, affiché une seule fois pour être envoyé en privé. Aucun e-mail n'est
+ * envoyé et le mot de passe n'est stocké nulle part en clair.
+ */
+export async function createRefereeCredentials(refereeId: string): Promise<CredentialsResult> {
+  const { data, error } = await supabaseAdmin
+    .from("Referee")
+    .select("id, firstName, lastName, email, birthDate, licenseNumber, active")
+    .eq("id", refereeId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || !data.active) return { ok: false, error: "Arbitre introuvable ou inactif." };
+  const referee = data as RefereeRow & { licenseNumber: string | null };
+  const password = generatePassword();
+
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from("Profile")
+    .select("id, email")
+    .eq("refereeId", referee.id)
+    .eq("role", "ARBITRE")
+    .limit(1)
+    .maybeSingle();
+  if (profileError) throw profileError;
+
+  const login = referee.licenseNumber?.trim() || (profile?.email as string | undefined) || loginEmailOf(referee);
+
+  if (profile) {
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, { password });
+    if (updateError) {
+      console.error("[referee-auth] reset identifiants :", updateError.message);
+      return { ok: false, error: "Réinitialisation impossible pour le moment." };
+    }
+    return { ok: true, login, password, created: false };
+  }
+
+  const email = loginEmailOf(referee);
+  if (await findAuthUserId(email)) {
+    return { ok: false, error: "Cette adresse e-mail est déjà utilisée par un autre compte (staff ?). Modifiez l'e-mail de la fiche." };
+  }
+  const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { role: "ARBITRE", refereeId: referee.id },
+    user_metadata: { name: `${referee.firstName} ${referee.lastName}` },
+  });
+  if (createError || !created.user) {
+    console.error("[referee-auth] createUser :", createError?.message);
+    return { ok: false, error: "Création du compte impossible." };
+  }
+  await markProfileAsReferee(created.user.id, referee.id);
+  return { ok: true, login, password, created: true };
 }
