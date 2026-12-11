@@ -11,6 +11,7 @@ type NavUser = {
 // Onglets principaux : barre du bas sur mobile (4 + « Plus »), haut du rail
 // latéral sur grand écran.
 const tabs: AppNavLink[] = [
+  { href: "/", label: "Accueil", icon: "accueil" },
   { href: "/matchs", label: "Matchs", icon: "matchs", also: ["/controles"] },
   { href: "/arbitres", label: "Arbitres", icon: "arbitres" },
   { href: "/disponibilites", label: "Disponibilités", shortLabel: "Dispos", icon: "dispos" },
