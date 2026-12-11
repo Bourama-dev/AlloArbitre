@@ -151,14 +151,14 @@ export const DEFAULT_RULES: Rule[] = [
   {
     id: "stagiaire-u16-senior",
     kind: "forbid",
-    label: "Stagiaires et moins de 16 ans : pas de match senior",
+    label: "Moins de 16 ans : pas de match senior",
     description:
-      "Un arbitre stagiaire, ou de moins de 16 ans, ne peut pas arbitrer de match senior (règle du CD45).",
+      "Un arbitre de moins de 16 ans ne peut pas arbitrer de match senior (règle du CD45). Les stagiaires ne sont pas exclus ici : le niveau minimum de chaque division décide.",
     severity: "bloquant",
     active: true,
     builtin: false,
     position: 90,
-    params: { referee: { levels: STAGIAIRE_LEVELS, ageUnder: 16 }, division: { scope: "seniors", labels: [] } },
+    params: { referee: { levels: [], ageUnder: 16 }, division: { scope: "seniors", labels: [] } },
   },
 ];
 
