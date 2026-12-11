@@ -17,11 +17,38 @@ type RawReferee = {
   active: boolean;
   notes: string | null;
   levelId: string;
+  lat: number | null;
   level: { id: string; label: string; rank: number };
+  groups?: { groupId: string }[];
 };
 
+/**
+ * Informations manquantes sur une fiche, qui gênent l'activation du compte
+ * (licence, naissance), le contact, ou la désignation (adresse localisée :
+ * distance et trajet ; groupes : divisions qui en exigent un).
+ */
+export function missingRefereeInfo(r: {
+  licenseNumber: string | null;
+  birthDate: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  lat: number | null;
+  groups?: { groupId: string }[];
+}): string[] {
+  const missing: string[] = [];
+  if (!r.licenseNumber?.trim()) missing.push("n° de licence");
+  if (!r.birthDate) missing.push("date de naissance");
+  if (!r.phone?.trim()) missing.push("téléphone");
+  if (!r.email?.trim()) missing.push("e-mail");
+  if (!r.address?.trim()) missing.push("adresse");
+  else if (r.lat == null) missing.push("adresse non localisée");
+  if (r.groups && r.groups.length === 0) missing.push("aucun groupe");
+  return missing;
+}
+
 const REFEREE_FIELDS =
-  "id, firstName, lastName, phone, email, zone, address, nationalNumber, licenseNumber, birthDate, qualificationDate, medicalFileDate, recyclingDate, active, notes, levelId";
+  "id, firstName, lastName, phone, email, zone, address, nationalNumber, licenseNumber, birthDate, qualificationDate, medicalFileDate, recyclingDate, active, notes, levelId, lat";
 
 export type UnavailabilityRow = {
   id: string;
@@ -109,7 +136,7 @@ export async function listRefereesWithLoad({
 } = {}) {
   let query = supabaseAdmin
     .from("Referee")
-    .select(`${REFEREE_FIELDS}, level:RefereeLevel(id, label, rank)`);
+    .select(`${REFEREE_FIELDS}, level:RefereeLevel(id, label, rank), groups:RefereeGroupMember(groupId)`);
 
   if (levelId) query = query.eq("levelId", levelId);
   if (zone) query = query.eq("zone", zone);
@@ -142,6 +169,7 @@ export async function listRefereesWithLoad({
   let withLoad = ((referees ?? []) as unknown as RawReferee[]).map((r) => ({
     ...r,
     currentLoad: loadByReferee.get(r.id) ?? 0,
+    missingInfo: missingRefereeInfo(r),
     availableOnDate: unavailableIds ? !unavailableIds.has(r.id) : null,
   }));
 
@@ -178,6 +206,7 @@ export async function getRefereeSheet(id: string) {
     .select(
       `${REFEREE_FIELDS},
        level:RefereeLevel(id, label, rank),
+       groups:RefereeGroupMember(groupId),
        designations:Designation(id, matchId, match:Match(id, date, cancelled, homeTeam, awayTeam, competitionLevel:CompetitionLevel(id, label)))`
     )
     .eq("id", id)
@@ -222,6 +251,7 @@ export async function getRefereeSheet(id: string) {
     upcoming,
     past,
     currentLoad: upcoming.length,
+    missingInfo: missingRefereeInfo(refereeRow),
     unavailability: (unavailability ?? []) as UnavailabilityRow[],
   };
 }

@@ -20,6 +20,7 @@ export default async function RefereesPage({
     sort?: string;
     date?: string;
     availability?: string;
+    fiche?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -31,11 +32,17 @@ export default async function RefereesPage({
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : todayIso();
   const availability = (params.availability as RefereeAvailabilityFilter | undefined) ?? "toutes";
 
-  const [referees, levels, zones] = await Promise.all([
+  const incompleteOnly = params.fiche === "a-completer";
+  const [allReferees, levels, zones] = await Promise.all([
     listRefereesWithLoad({ levelId, zone, search, status, sort, date, availability }),
     listRefereeLevels(),
     listZones(),
   ]);
+  const incompleteCount = allReferees.filter((r) => r.active && r.missingInfo.length > 0).length;
+  const referees = incompleteOnly ? allReferees.filter((r) => r.active && r.missingInfo.length > 0) : allReferees;
+  const toggleQuery = new URLSearchParams(
+    Object.entries({ ...params, fiche: incompleteOnly ? "" : "a-completer" }).filter(([, v]) => !!v) as [string, string][]
+  ).toString();
 
   const activeFilters = [
     search,
@@ -54,6 +61,14 @@ export default async function RefereesPage({
           <h1 className="text-xl font-bold tracking-tight">Arbitres</h1>
           <p className="text-xs text-[var(--muted)]">
             {referees.length} arbitre{referees.length > 1 ? "s" : ""}
+            {incompleteCount > 0 && (
+              <>
+                {" · "}
+                <Link href={`/arbitres${toggleQuery ? `?${toggleQuery}` : ""}`} className="text-[var(--warning)] font-semibold hover:underline">
+                  {incompleteOnly ? "Afficher toutes les fiches" : `${incompleteCount} fiche${incompleteCount > 1 ? "s" : ""} à compléter`}
+                </Link>
+              </>
+            )}
           </p>
         </div>
         <Link href="/arbitres/nouveau" className="btn btn-primary text-sm hidden lg:inline-flex">
@@ -157,6 +172,19 @@ export default async function RefereesPage({
               <tr key={r.id}>
                 <td className="px-3 py-2 whitespace-nowrap tc-team">
                   {r.firstName} {r.lastName}
+                  {r.active && r.missingInfo.length > 0 && (
+                    <span
+                      className="badge ml-2 text-[var(--warning)] bg-[var(--warning-bg)]"
+                      title={`Manque : ${r.missingInfo.join(", ")}`}
+                    >
+                      À compléter
+                    </span>
+                  )}
+                  {incompleteOnly && r.missingInfo.length > 0 && (
+                    <span className="block text-xs font-normal text-[var(--warning)] whitespace-normal">
+                      Manque : {r.missingInfo.join(", ")}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap" data-label="Niveau">{r.level.label}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="Club">

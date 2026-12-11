@@ -27,7 +27,7 @@ export default async function RefereeSheetPage({
   const sheet = await getRefereeSheet(id);
   if (!sheet) notFound();
 
-  const { referee, upcoming, past, currentLoad, unavailability } = sheet;
+  const { referee, upcoming, past, currentLoad, unavailability, missingInfo } = sheet;
   const seasonStats = await computeSeasonStats(season(currentSeasonStartYear()), { cd45Only: false, refereeId: id });
   const mine = seasonStats.referees[0];
   const { count: accountCount } = await supabaseAdmin
@@ -112,6 +112,17 @@ export default async function RefereeSheetPage({
           <p className="text-sm text-[var(--muted)]">Arbitre inactif</p>
         )}
       </div>
+
+      {referee.active && missingInfo.length > 0 && (
+        <div className="rounded-xl p-3 text-sm bg-[var(--warning-bg)] text-[var(--warning)] flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong>Fiche à compléter :</strong> {missingInfo.join(", ")}.
+          </span>
+          <Link href={`/arbitres/${id}/modifier`} className="underline font-semibold">
+            Compléter la fiche
+          </Link>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="card p-4 space-y-2 text-sm">
