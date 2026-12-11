@@ -9,6 +9,7 @@ import { activeReferees, announcementMessage, getPeriod, reminderMessage } from 
 import { AlertToast } from "@/components/alert-toast";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { CopyText } from "@/components/copy-text";
+import { TableSearch } from "@/components/table-search";
 
 export const dynamic = "force-dynamic";
 
@@ -319,7 +320,7 @@ export default async function AvailabilityPeriodPage({
       )}
 
       <section>
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex flex-wrap items-center gap-3 mb-2">
           <h2 className="text-sm font-semibold">Réponses par arbitre</h2>
           <Link
             href={filtre === "sans-reponse" ? `/disponibilites/${id}` : `/disponibilites/${id}?filtre=sans-reponse`}
@@ -327,8 +328,11 @@ export default async function AvailabilityPeriodPage({
           >
             {filtre === "sans-reponse" ? "Afficher tout le monde" : `Seulement les ${missing.length} sans réponse`}
           </Link>
+          <div className="sm:ml-auto">
+            <TableSearch targetId="reponses-arbitres" />
+          </div>
         </div>
-        <div className="table-shell table-matrix overflow-x-auto">
+        <div id="reponses-arbitres" className="table-shell table-matrix overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr>
@@ -347,7 +351,7 @@ export default async function AvailabilityPeriodPage({
                 const response = responseBy.get(r.id);
                 const mine = slotsBy.get(r.id);
                 return (
-                  <tr key={r.id}>
+                  <tr key={r.id} data-search={`${r.lastName} ${r.firstName} ${r.firstName} ${r.lastName}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}>
                     <td className="px-3 py-1.5 whitespace-nowrap">
                       <Link href={`/arbitres/${r.id}`} className="hover:underline">
                         {r.lastName} {r.firstName}
