@@ -34,6 +34,19 @@ async function submit(formData: FormData) {
       levels: summary.competitionLevelsCreated.join(", "),
       errors: summary.errors.join(" | "),
     });
+    // Nouveaux gymnases : géocodés tout de suite, sinon distances et temps de
+    // trajet sont estimés au pire cas et bloquent des désignations. Un échec
+    // (clé absente, quota) ne fait pas échouer l'import : le bouton reste là.
+    if (process.env.GOOGLE_MAPS_API_KEY) {
+      try {
+        const geo = await backfillMissingCoordinates();
+        params.set("autoGeoMatches", String(geo.matchesGeocoded));
+        if (geo.venuesFailed.length > 0) params.set("autoGeoFailed", String(geo.venuesFailed.length));
+      } catch (err) {
+        console.error("[import] géocodage automatique :", err instanceof Error ? err.message : err);
+        params.set("autoGeoError", "1");
+      }
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     redirect(`/admin/import?error=${encodeURIComponent(message)}`);
@@ -88,6 +101,9 @@ export default async function ImportMatchsPage({
     geoMatches?: string;
     geoRefFailed?: string;
     geoVenuesFailed?: string;
+    autoGeoMatches?: string;
+    autoGeoFailed?: string;
+    autoGeoError?: string;
   }>;
 }) {
   const user = await getCurrentUser();
@@ -170,6 +186,18 @@ export default async function ImportMatchsPage({
                 </ul>
               </div>
             )}
+            {params.autoGeoMatches && params.autoGeoMatches !== "0" && (
+              <p className="text-sm text-[var(--success)]">
+                {params.autoGeoMatches} match(s) localisé(s) automatiquement après l&apos;import.
+              </p>
+            )}
+            {(params.autoGeoFailed || params.autoGeoError) && (
+              <p className="text-sm text-[var(--warning)]">
+                {params.autoGeoError
+                  ? "Le géocodage automatique n'a pas pu se faire : lancez-le à l'étape 2."
+                  : `${params.autoGeoFailed} gymnase(s) introuvable(s) : voir l'étape 2 ou corriger l'adresse du match.`}
+              </p>
+            )}
             <Link href="/matchs" className="btn btn-secondary text-sm inline-block">
               Voir les matchs
             </Link>
@@ -218,7 +246,7 @@ export default async function ImportMatchsPage({
           <p className="text-sm text-[var(--muted)]">
             Calcule les coordonnées des arbitres et des matchs dont l&apos;adresse est connue mais pas encore localisée.
             Elles servent au tri par proximité, à la rémunération estimée et au temps de trajet entre deux gymnases. À
-            relancer après chaque import.
+            relancer si besoin : il est aussi lancé automatiquement après chaque import.
           </p>
         </div>
 
