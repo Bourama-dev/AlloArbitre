@@ -3,7 +3,10 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { parseMatchesWorkbook, importMatches } from "@/lib/import-matches";
 import { backfillMissingCoordinates } from "@/lib/geocoding-backfill";
+import Link from "next/link";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SubmitButton } from "@/components/submit-button";
+import { ImportFileInput } from "@/components/import-file-input";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -94,60 +97,149 @@ export default async function ImportMatchsPage({
 
   const params = await searchParams;
 
+  const [{ count: refereesToGeocode }, { count: matchesToGeocode }] = await Promise.all([
+    supabaseAdmin.from("Referee").select("id", { count: "exact", head: true }).is("lat", null).not("address", "is", null),
+    supabaseAdmin.from("Match").select("id", { count: "exact", head: true }).is("lat", null),
+  ]);
+  const toGeocode = (refereesToGeocode ?? 0) + (matchesToGeocode ?? 0);
+  const mapsKeyMissing = !process.env.GOOGLE_MAPS_API_KEY;
+  const importErrors = params.errors ? params.errors.split(" | ").filter(Boolean) : [];
+  const hasImportResult = (params.created !== undefined || params.updated !== undefined) && !params.error;
+  const hasGeoResult = (params.geoReferees !== undefined || params.geoMatches !== undefined) && !params.error;
+
+  const columns: { name: string; aliases: string; format: string; required: boolean }[] = [
+    { name: "Équipe domicile", aliases: "Equipe 1", format: "Nom de l’équipe", required: true },
+    { name: "Équipe extérieur", aliases: "Equipe 2", format: "Nom de l’équipe", required: true },
+    { name: "Date", aliases: "", format: "AAAA-MM-JJ ou JJ/MM/AAAA", required: true },
+    { name: "Heure", aliases: "", format: "HH:MM", required: true },
+    { name: "Lieu", aliases: "Salle", format: "Gymnase", required: true },
+    { name: "Niveau", aliases: "Code", format: "Division (ex. PRM, RMU18-P2)", required: true },
+    { name: "Nb arbitres", aliases: "", format: "Nombre (2 par défaut)", required: false },
+  ];
+
   return (
-    <div className="space-y-4 max-w-2xl">
+    <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Import des matchs (Excel)</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Import des matchs</h1>
         <p className="text-sm text-[var(--muted)]">
-          Fichier .xlsx avec les colonnes : <strong>Équipe domicile</strong> (ou{" "}
-          <strong>Equipe 1</strong>), <strong>Équipe extérieur</strong> (ou{" "}
-          <strong>Equipe 2</strong>), <strong>Date</strong> (AAAA-MM-JJ ou JJ/MM/AAAA),{" "}
-          <strong>Heure</strong> (HH:MM), <strong>Lieu</strong> (ou{" "}
-          <strong>Salle</strong>), <strong>Niveau</strong> (ou{" "}
-          <strong>Code</strong>) — compatible avec l&apos;export &laquo;&nbsp;Recherche
-          désignation&nbsp;&raquo; de FFBB Compet. Les niveaux de compétition inconnus
-          sont créés automatiquement. Un match déjà présent (même date, mêmes équipes,
-          même niveau) est complété/mis à jour plutôt que dupliqué — l&apos;import peut
-          être rejoué sans risque.
+          Chargez l&apos;export Excel de FFBB Compet (« Recherche désignation »). Un match déjà présent (même date, mêmes
+          équipes, même niveau) est complété ou mis à jour plutôt que dupliqué : l&apos;import peut être rejoué sans risque.
         </p>
       </div>
 
       {params.error && (
-        <div className="rounded-lg bg-[var(--danger-bg)] text-[var(--danger)] text-sm px-3 py-2">
+        <div role="alert" className="rounded-lg bg-[var(--danger-bg)] text-[var(--danger)] text-sm px-3 py-2">
           {params.error}
         </div>
       )}
 
-      {(params.created !== undefined || params.updated !== undefined) && !params.error && (
-        <div className="rounded-lg bg-[var(--success-bg)] text-[var(--success)] text-sm px-3 py-2 space-y-1">
-          <p>
-            {params.created} match(s) créé(s), {params.updated} match(s) mis à jour.
+      <section className="card p-4 space-y-4">
+        <h2 className="text-base font-semibold">1. Importer un fichier</h2>
+
+        {hasImportResult && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: "Matchs créés", value: params.created ?? "0" },
+                { label: "Mis à jour", value: params.updated ?? "0" },
+                { label: "Lignes en erreur", value: String(importErrors.length) },
+              ].map((k) => (
+                <div key={k.label} className="rounded-xl bg-[var(--neutral-bg)] p-3">
+                  <p className="text-[11px] text-[var(--muted)]">{k.label}</p>
+                  <p className="text-lg font-semibold">{k.value}</p>
+                </div>
+              ))}
+            </div>
+            {params.levels && (
+              <p className="text-sm text-[var(--muted)]">
+                Niveaux de compétition créés automatiquement : <strong>{params.levels}</strong>. Pensez à régler leur niveau
+                d&apos;arbitre minimum dans{" "}
+                <Link href="/admin/divisions?onglet=niveaux" className="text-[var(--accent)] underline">
+                  Divisions et groupes
+                </Link>
+                .
+              </p>
+            )}
+            {importErrors.length > 0 && (
+              <div className="rounded-lg bg-[var(--danger-bg)] text-[var(--danger)] text-sm px-3 py-2">
+                <p className="font-medium mb-1">Lignes non importées :</p>
+                <ul className="list-disc pl-5 space-y-0.5 text-xs">
+                  {importErrors.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <Link href="/matchs" className="btn btn-secondary text-sm inline-block">
+              Voir les matchs
+            </Link>
+          </div>
+        )}
+
+        <form action={submit} className="space-y-3">
+          <ImportFileInput />
+          <SubmitButton pendingLabel="Import en cours…">Importer</SubmitButton>
+        </form>
+
+        <details className="text-sm">
+          <summary className="cursor-pointer text-[var(--accent)]">Colonnes attendues dans le fichier</summary>
+          <div className="mt-2 table-shell overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Colonne</th>
+                  <th className="px-3 py-2 text-left font-medium">Ou</th>
+                  <th className="px-3 py-2 text-left font-medium">Format</th>
+                  <th className="px-3 py-2 text-left font-medium">Obligatoire</th>
+                </tr>
+              </thead>
+              <tbody>
+                {columns.map((c) => (
+                  <tr key={c.name}>
+                    <td className="px-3 py-1.5 font-medium whitespace-nowrap">{c.name}</td>
+                    <td className="px-3 py-1.5 text-[var(--muted)]">{c.aliases || "—"}</td>
+                    <td className="px-3 py-1.5 text-[var(--muted)]">{c.format}</td>
+                    <td className="px-3 py-1.5">{c.required ? "oui" : "non"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-[var(--muted)] mt-2">
+            Les noms de colonnes ne tiennent pas compte des majuscules. Les niveaux de compétition inconnus sont créés
+            automatiquement.
           </p>
-          {params.levels && (
-            <p>Niveaux de compétition créés automatiquement : {params.levels}</p>
-          )}
-          {params.errors && (
-            <p className="text-[var(--danger)]">Erreurs : {params.errors}</p>
-          )}
-        </div>
-      )}
+        </details>
+      </section>
 
-      <form action={submit} className="space-y-3 card p-4">
-        <input type="file" name="file" accept=".xlsx" required className="block w-full text-sm" />
-        <SubmitButton pendingLabel="Import en cours…">Importer</SubmitButton>
-      </form>
-
-      <div className="space-y-2">
+      <section className="card p-4 space-y-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Géocodage des adresses manquantes</h2>
+          <h2 className="text-base font-semibold">2. Géocoder les adresses manquantes</h2>
           <p className="text-sm text-[var(--muted)]">
-            Calcule les coordonnées (lat/lng) des arbitres et matchs dont l&apos;adresse est connue mais pas encore
-            géocodée - nécessaire pour le tri par proximité, le calcul de rémunération estimée, et la prise en compte
-            du temps de trajet entre deux gymnases lors d&apos;une désignation. À relancer après un import en masse
-            (Excel) ou l&apos;ajout de <code>GOOGLE_MAPS_API_KEY</code>.
+            Calcule les coordonnées des arbitres et des matchs dont l&apos;adresse est connue mais pas encore localisée.
+            Elles servent au tri par proximité, à la rémunération estimée et au temps de trajet entre deux gymnases. À
+            relancer après chaque import.
           </p>
         </div>
-        {(params.geoReferees !== undefined || params.geoMatches !== undefined) && !params.error && (
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-[var(--neutral-bg)] p-3">
+            <p className="text-[11px] text-[var(--muted)]">Arbitres à localiser</p>
+            <p className="text-lg font-semibold">{refereesToGeocode ?? 0}</p>
+          </div>
+          <div className="rounded-xl bg-[var(--neutral-bg)] p-3">
+            <p className="text-[11px] text-[var(--muted)]">Matchs à localiser</p>
+            <p className="text-lg font-semibold">{matchesToGeocode ?? 0}</p>
+          </div>
+        </div>
+
+        {mapsKeyMissing && (
+          <p className="rounded-lg bg-[var(--warning-bg)] text-[var(--warning)] text-sm px-3 py-2">
+            La clé <code>GOOGLE_MAPS_API_KEY</code> n&apos;est pas configurée : le géocodage est indisponible.
+          </p>
+        )}
+
+        {hasGeoResult && (
           <div className="rounded-lg bg-[var(--success-bg)] text-[var(--success)] text-sm px-3 py-2 space-y-1">
             <p>
               {params.geoReferees} arbitre(s) et {params.geoMatches} match(s) géocodé(s).
@@ -162,12 +254,17 @@ export default async function ImportMatchsPage({
             )}
           </div>
         )}
+
         <form action={geocode}>
-          <SubmitButton className="btn btn-secondary" pendingLabel="Géocodage en cours…">
-            Géocoder les adresses manquantes
-          </SubmitButton>
+          {toGeocode === 0 && !mapsKeyMissing ? (
+            <p className="text-sm text-[var(--success)]">Tout est déjà localisé : rien à géocoder.</p>
+          ) : (
+            <SubmitButton className="btn btn-secondary" pendingLabel="Géocodage en cours…">
+              Géocoder les adresses manquantes
+            </SubmitButton>
+          )}
         </form>
-      </div>
+      </section>
     </div>
   );
 }
