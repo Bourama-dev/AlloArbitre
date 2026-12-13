@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallAppButton } from "@/components/install-app-button";
 import { DASHBOARD_DAYS, type DashboardData } from "@/lib/dashboard";
 import { formatDateTimeFr, isDeadlinePassed } from "@/lib/dates";
 import { formatDeadlineFr } from "@/lib/availability";
@@ -51,6 +52,8 @@ export function DashboardView({ firstName, isAdmin, data: d }: { firstName: stri
           )}
         </div>
       </div>
+
+      <InstallAppButton />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <Kpi label="Matchs à venir" value={matches.total} hint={`${matches.complete} complet${matches.complete > 1 ? "s" : ""}`} href="/matchs" />

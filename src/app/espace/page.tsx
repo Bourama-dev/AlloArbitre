@@ -16,6 +16,7 @@ import { formatDateOnlyFr, formatDateTimeFr, isDeadlinePassed } from "@/lib/date
 import { AlertToast } from "@/components/alert-toast";
 import { RefereeTabs } from "@/components/referee-tabs";
 import { PushOptIn } from "@/components/push-opt-in";
+import { InstallAppButton } from "@/components/install-app-button";
 import { SubmitButton } from "@/components/submit-button";
 import { MIN_PASSWORD_LENGTH } from "@/lib/referee-auth";
 import { computeSeasonStats, currentSeasonStartYear, season } from "@/lib/stats";
@@ -290,6 +291,7 @@ export default async function RefereeSpacePage({
         )}
       </div>
 
+      <InstallAppButton />
       <PushOptIn />
 
       {!me.isStaff && (

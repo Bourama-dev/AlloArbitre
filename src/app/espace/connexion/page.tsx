@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { InstallAppButton } from "@/components/install-app-button";
 import { PROVISIONAL_PASSWORD_HOURS, isProvisionalPasswordExpired, resolveLoginEmail } from "@/lib/referee-auth";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,10 @@ export default async function RefereeLoginPage({
   }
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center">
+    <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4">
+      <div className="w-full max-w-sm">
+        <InstallAppButton />
+      </div>
       <div className="w-full max-w-sm card p-6">
         <h1 className="text-xl font-semibold tracking-tight mb-1">Espace arbitre</h1>
         <p className="text-sm text-[var(--muted)] mb-5">Saisissez vos disponibilités et retrouvez vos désignations.</p>
@@ -105,6 +109,12 @@ export default async function RefereeLoginPage({
           <p>
             <Link href="/espace/mot-de-passe-oublie" className="text-[var(--accent)] underline">
               Mot de passe oublié ?
+            </Link>
+          </p>
+          <p className="text-xs text-[var(--muted)]">
+            Répartiteur ou administrateur ?{" "}
+            <Link href="/login" className="underline">
+              Connexion du staff
             </Link>
           </p>
         </div>
