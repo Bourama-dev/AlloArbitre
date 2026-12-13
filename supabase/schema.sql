@@ -341,3 +341,13 @@ for each row execute function public.ensure_minor_groups();
 -- validation d'un ADMIN (/admin/notifications) ; une désignation retirée avant
 -- l'envoi annule sa notification. PushConfig : clés VAPID générées par le
 -- serveur au premier usage. Les trois tables sont fermées à anon/authenticated.
+
+-- Sécurisation (migrations harden_public_schema_and_fk_indexes et
+-- notification_fk_indexes) : le site n'accède aux tables qu'avec la clé
+-- serveur. Aucun droit pour anon/authenticated sur les tables et séquences du
+-- schéma public (y compris les futures tables créées par postgres) ; les
+-- fonctions déclencheurs SECURITY DEFINER ne sont pas appelables via l'API.
+-- Index sur les clés étrangères : AvailabilityResponse/AvailabilitySlot/
+-- Designation/DesignationRemoval(refereeId), Designation(createdById),
+-- LevelMapping(minRefereeLevelId), Match(competitionLevelId), Referee(levelId),
+-- Notification(matchId, refereeId).
