@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { AlertToast } from "@/components/alert-toast";
+import { TableSearch } from "@/components/table-search";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,6 @@ type ProfileRow = {
 };
 type RefereeRow = { id: string; firstName: string; lastName: string; licenseNumber: string | null; zone: string | null };
 
-const STAFF_ROLES = ["ADMIN", "REPARTITEUR"] as const;
 
 function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "jamais";
@@ -69,25 +69,54 @@ export default async function UsersAdminPage({
   const notActivated = ((referees ?? []) as RefereeRow[]).filter((r) => !activatedIds.has(r.id));
   const adminCount = staff.filter((p) => p.role === "ADMIN").length;
 
+  /**
+   * Rôle d'un compte : ARBITRE (espace arbitre seulement), REPARTITEUR ou
+   * ADMIN. Un compte arbitre peut être promu au staff (il garde l'accès à son
+   * espace arbitre via sa fiche) ; un compte du staff rattaché à une fiche
+   * peut redevenir simple arbitre. Le rôle est aussi posé dans app_metadata,
+   * qui fait foi côté serveur (proxy, getCurrentUser).
+   */
   async function changeRole(formData: FormData) {
     "use server";
     const admin = await getCurrentUser();
     if (admin?.role !== "ADMIN") return;
     const id = String(formData.get("id"));
-    const role = String(formData.get("role"));
-    if (!(STAFF_ROLES as readonly string[]).includes(role)) return;
-    if (id === admin.id && role !== "ADMIN") back("error", "Vous ne pouvez pas retirer votre propre rôle ADMIN.");
+    const role = String(formData.get("role")) as Role;
+    if (!["ARBITRE", "REPARTITEUR", "ADMIN"].includes(role)) return;
+    if (id === admin.id) back("error", "Vous ne pouvez pas modifier votre propre rôle.");
 
-    // Jamais de changement de rôle sur un compte arbitre : son rôle est fixé
-    // côté serveur (app_metadata) et le cantonne à son espace.
-    const { data: target, error: targetError } = await supabaseAdmin.from("Profile").select("role").eq("id", id).maybeSingle();
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("Profile")
+      .select("role, refereeId, name")
+      .eq("id", id)
+      .maybeSingle();
     if (targetError) throw targetError;
-    if (!target || target.role === "ARBITRE") back("error", "Le rôle d'un compte arbitre ne se modifie pas ici.");
+    if (!target) back("error", "Compte introuvable.");
+    if (role === "ARBITRE" && !target.refereeId) {
+      back("error", "Ce compte n'est rattaché à aucune fiche arbitre : il ne peut pas devenir un compte arbitre.");
+    }
+    if (target.role === role) back("ok", "Rôle inchangé.");
 
-    const { error } = await supabaseAdmin.from("Profile").update({ role }).eq("id", id);
+    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.getUserById(id);
+    if (authError || !authUser.user) back("error", "Compte de connexion introuvable.");
+    const { error: metaError } = await supabaseAdmin.auth.admin.updateUserById(id, {
+      app_metadata: {
+        ...authUser.user.app_metadata,
+        role,
+        ...(target.refereeId ? { refereeId: target.refereeId } : {}),
+        ...(role === "ARBITRE" ? {} : { mustChangePassword: false }),
+      },
+    });
+    if (metaError) back("error", "Changement de rôle impossible : " + metaError.message);
+    const { error } = await supabaseAdmin.from("Profile").update({ role, approved: true }).eq("id", id);
     if (error) throw error;
     revalidatePath("/admin/utilisateurs");
-    back("ok", "Rôle modifié.");
+    back(
+      "ok",
+      role === "ARBITRE"
+        ? `${target.name} est redevenu un compte arbitre (espace arbitre seulement).`
+        : `${target.name} est maintenant ${role === "ADMIN" ? "administrateur" : "répartiteur"}.`
+    );
   }
 
   async function approveUser(formData: FormData) {
@@ -165,7 +194,8 @@ export default async function UsersAdminPage({
           <h1 className="text-xl font-semibold tracking-tight">Comptes du staff</h1>
           <p className="text-sm text-[var(--muted)]">
             Répartiteurs et administrateurs. Un compte créé via <code>/signup</code> reste en attente jusqu&apos;à votre
-            validation, puis est REPARTITEUR ; promouvez-le en ADMIN ici si besoin.
+            validation, puis est répartiteur. Vous pouvez aussi promouvoir un compte arbitre ci-dessous : il garde
+            l&apos;accès à son espace arbitre.
           </p>
         </div>
         <div className="table-shell table-cards overflow-x-auto">
@@ -187,6 +217,11 @@ export default async function UsersAdminPage({
                     <td className="tc-team px-3 py-2 whitespace-nowrap">
                       {p.name}
                       {isMe && <span className="text-xs text-[var(--muted)]"> (vous)</span>}
+                      {p.refereeId && refereeById.get(p.refereeId) && (
+                        <Link href={`/arbitres/${p.refereeId}`} className="block text-xs text-[var(--accent)] hover:underline">
+                          aussi arbitre (fiche)
+                        </Link>
+                      )}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="E-mail">{p.email}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="Dernière connexion">{formatWhen(lastSignIn.get(p.id))}</td>
@@ -197,8 +232,9 @@ export default async function UsersAdminPage({
                         <form action={changeRole} className="flex items-center gap-2">
                           <input type="hidden" name="id" value={p.id} />
                           <select name="role" defaultValue={p.role} className="input">
-                            <option value="REPARTITEUR">REPARTITEUR</option>
-                            <option value="ADMIN">ADMIN</option>
+                            <option value="REPARTITEUR">Répartiteur</option>
+                            <option value="ADMIN">Admin</option>
+                            {p.refereeId && <option value="ARBITRE">Arbitre seulement</option>}
                           </select>
                           <button type="submit" className="btn btn-primary text-xs">
                             Enregistrer
@@ -236,8 +272,9 @@ export default async function UsersAdminPage({
             <h2 className="text-lg font-semibold tracking-tight">Comptes arbitres</h2>
             <p className="text-sm text-[var(--muted)]">
               <strong>{activatedIds.size}</strong> arbitre(s) actif(s) sur {refereeById.size} ont activé leur espace.
-              Mot de passe oublié : générez un lien personnel depuis la fiche de l&apos;arbitre. Supprimer un compte
-              ne touche pas à la fiche : l&apos;arbitre pourra le réactiver.
+              Mot de passe oublié : l&apos;arbitre passe par « Mot de passe oublié ? », ou générez-lui un lien ou des
+              identifiants depuis sa fiche. Changez le rôle pour faire d&apos;un arbitre un répartiteur ou un admin.
+              Supprimer un compte ne touche pas à la fiche : l&apos;arbitre pourra le réactiver.
             </p>
           </div>
           <div className="flex gap-2 text-xs">
@@ -294,7 +331,9 @@ export default async function UsersAdminPage({
         ) : refereeAccounts.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">Aucun arbitre n&apos;a encore activé son espace.</p>
         ) : (
-          <div className="table-shell table-cards overflow-x-auto">
+          <>
+          <TableSearch targetId="comptes-arbitres" />
+          <div id="comptes-arbitres" className="table-shell table-cards overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr>
@@ -302,14 +341,19 @@ export default async function UsersAdminPage({
                   <th className="px-3 py-2 font-medium">E-mail de connexion</th>
                   <th className="px-3 py-2 font-medium">Activé le</th>
                   <th className="px-3 py-2 font-medium">Dernière connexion</th>
+                  <th className="px-3 py-2 font-medium">Rôle</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody>
                 {refereeAccounts.map((p) => {
                   const referee = p.refereeId ? refereeById.get(p.refereeId) : undefined;
+                  const searchText = `${referee ? `${referee.lastName} ${referee.firstName} ${referee.firstName} ${referee.lastName}` : p.name} ${p.email}`
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase();
                   return (
-                    <tr key={p.id}>
+                    <tr key={p.id} data-search={searchText}>
                       <td className="tc-team px-3 py-2 whitespace-nowrap">
                         {referee ? (
                           <Link href={`/arbitres/${referee.id}`} className="hover:underline">
@@ -324,6 +368,22 @@ export default async function UsersAdminPage({
                       <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="E-mail de connexion">{p.email}</td>
                       <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="Activé le">{formatWhen(p.createdAt)}</td>
                       <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]" data-label="Dernière connexion">{formatWhen(lastSignIn.get(p.id))}</td>
+                      <td className="px-3 py-2" data-label="Rôle">
+                        <form action={changeRole} className="flex items-center gap-2">
+                          <input type="hidden" name="id" value={p.id} />
+                          <select name="role" defaultValue="ARBITRE" className="input text-xs" aria-label={`Rôle de ${p.name}`}>
+                            <option value="ARBITRE">Arbitre</option>
+                            <option value="REPARTITEUR">Répartiteur</option>
+                            <option value="ADMIN">Admin</option>
+                          </select>
+                          <ConfirmSubmitButton
+                            confirmMessage={`Changer le rôle de ${p.name} ? Un répartiteur ou un admin accède à toutes les désignations et aux données des arbitres.`}
+                            className="btn btn-secondary text-xs"
+                          >
+                            Appliquer
+                          </ConfirmSubmitButton>
+                        </form>
+                      </td>
                       <td className="tc-actions px-3 py-2 text-right whitespace-nowrap">
                         <form action={deleteUser}>
                           <input type="hidden" name="id" value={p.id} />
@@ -341,6 +401,7 @@ export default async function UsersAdminPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>
