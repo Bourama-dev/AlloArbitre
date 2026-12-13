@@ -36,6 +36,8 @@ export type DashboardData = {
   } | null;
   controls: { issues: ControlIssue[]; doubles: number };
   accounts: { activeReferees: number; activated: number; pendingStaff: number };
+  /** Notifications de désignation en attente de validation par un admin. */
+  pendingNotifications: number;
 };
 
 export async function loadDashboard(): Promise<DashboardData> {
@@ -53,6 +55,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     { data: accounts, error: accError },
     { count: pendingStaff, error: pendingError },
     controls,
+    { count: pendingNotifications, error: notifError },
   ] = await Promise.all([
     supabaseAdmin
       .from("Match")
@@ -66,7 +69,9 @@ export async function loadDashboard(): Promise<DashboardData> {
     supabaseAdmin.from("Profile").select("refereeId").eq("role", "ARBITRE"),
     supabaseAdmin.from("Profile").select("id", { count: "exact", head: true }).neq("role", "ARBITRE").eq("approved", false),
     runDesignationControls(from, to),
+    supabaseAdmin.from("Notification").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
+  if (notifError) throw notifError;
   if (matchError) throw matchError;
   if (periodError) throw periodError;
   if (refError) throw refError;
@@ -139,5 +144,6 @@ export async function loadDashboard(): Promise<DashboardData> {
     campaign,
     controls: { issues: controls.issues, doubles: controls.doubles.length },
     accounts: { activeReferees: activeReferees.length, activated, pendingStaff: pendingStaff ?? 0 },
+    pendingNotifications: pendingNotifications ?? 0,
   };
 }

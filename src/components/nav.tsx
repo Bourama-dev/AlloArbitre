@@ -28,6 +28,7 @@ const adminLinks: AppNavLink[] = [
   { href: "/admin/divisions", label: "Divisions et groupes", shortLabel: "Divisions", icon: "admin" },
   { href: "/admin/import", label: "Import matchs", icon: "admin" },
   { href: "/admin/utilisateurs", label: "Utilisateurs", icon: "admin" },
+  { href: "/admin/notifications", label: "Notifications", icon: "communication" },
 ];
 
 export function Nav({ user }: { user: NavUser }) {

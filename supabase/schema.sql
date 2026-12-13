@@ -334,3 +334,10 @@ drop trigger if exists referee_minor_groups on public."Referee";
 create trigger referee_minor_groups
 after insert or update of "birthDate" on public."Referee"
 for each row execute function public.ensure_minor_groups();
+
+-- Notifications de désignation (Web Push) : migration push_notifications.
+-- PushSubscription : appareils des arbitres. Notification : une ligne en
+-- attente par nouvelle désignation (trigger), envoyée seulement après
+-- validation d'un ADMIN (/admin/notifications) ; une désignation retirée avant
+-- l'envoi annule sa notification. PushConfig : clés VAPID générées par le
+-- serveur au premier usage. Les trois tables sont fermées à anon/authenticated.

@@ -15,6 +15,7 @@ import {
 import { formatDateOnlyFr, formatDateTimeFr, isDeadlinePassed } from "@/lib/dates";
 import { AlertToast } from "@/components/alert-toast";
 import { RefereeTabs } from "@/components/referee-tabs";
+import { PushOptIn } from "@/components/push-opt-in";
 import { SubmitButton } from "@/components/submit-button";
 import { MIN_PASSWORD_LENGTH } from "@/lib/referee-auth";
 import { computeSeasonStats, currentSeasonStartYear, season } from "@/lib/stats";
@@ -288,6 +289,8 @@ export default async function RefereeSpacePage({
           </form>
         )}
       </div>
+
+      <PushOptIn />
 
       {!me.isStaff && (
         <details open={!!motdepasse} className="card p-4 scroll-mt-4 lg:scroll-mt-20" id="sec-compte">

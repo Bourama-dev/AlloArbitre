@@ -76,6 +76,15 @@ export function DashboardView({ firstName, isAdmin, data: d }: { firstName: stri
         />
       </div>
 
+      {isAdmin && d.pendingNotifications > 0 && (
+        <Link
+          href="/admin/notifications"
+          className="block rounded-xl p-3 text-sm bg-[var(--brand-tint)] text-[var(--brand)] font-semibold hover:underline"
+        >
+          🔔 {d.pendingNotifications} notification{d.pendingNotifications > 1 ? "s" : ""} de désignation à valider →
+        </Link>
+      )}
+
       {isAdmin && accounts.pendingStaff > 0 && (
         <Link
           href="/admin/utilisateurs"
