@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { isProvisionalPasswordExpired } from "@/lib/referee-auth";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function LoginPage({
@@ -15,10 +16,15 @@ export default async function LoginPage({
     const callbackUrl = String(formData.get("callbackUrl") ?? "/matchs");
 
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
       redirect(`/login?error=1&callbackUrl=${encodeURIComponent(callbackUrl)}`);
+    }
+    // Arbitre avec un mot de passe provisoire expiré : même refus que sur la connexion arbitre.
+    if (isProvisionalPasswordExpired(data.user?.app_metadata)) {
+      await supabase.auth.signOut();
+      redirect("/espace/connexion?error=provisoire");
     }
     redirect(callbackUrl);
   }

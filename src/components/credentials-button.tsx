@@ -27,7 +27,7 @@ export function CredentialsButton({ refereeId, firstName, hasAccount }: { refere
       }
       setCreated(r.created);
       setMessage(
-        `Bonjour ${firstName}, voici tes identifiants AlloArbitre :\n🔗 ${r.loginUrl}\n👤 Identifiant : ${r.login}\n🔑 Mot de passe : ${r.password}\nTu peux le changer dans ton espace (« Changer mon mot de passe »). Merci ! 🏀`
+        `Bonjour ${firstName}, voici tes identifiants AlloArbitre :\n🔗 ${r.loginUrl}\n👤 Identifiant : ${r.login}\n🔑 Mot de passe : ${r.password}\nCe mot de passe est provisoire et valable 72 h : à ta première connexion, tu choisiras le tien. Merci ! 🏀`
       );
     });
   }
@@ -42,8 +42,8 @@ export function CredentialsButton({ refereeId, firstName, hasAccount }: { refere
             : "Créer le compte avec identifiants"}
       </button>
       <p className="text-xs text-[var(--muted)]">
-        Alternative au lien : le compte est créé tout de suite avec un mot de passe généré, affiché une seule fois. À
-        envoyer en privé, jamais dans le groupe.
+        Alternative au lien : le compte est créé tout de suite avec un mot de passe provisoire, affiché une seule fois et
+        valable 72 h (l&apos;arbitre doit le changer à sa première connexion). À envoyer en privé, jamais dans le groupe.
       </p>
       {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
       {message && (

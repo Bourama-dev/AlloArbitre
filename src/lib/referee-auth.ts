@@ -284,7 +284,7 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
   if (profile) {
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(profile.id as string, {
       password,
-      app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true },
+      app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true, mustChangePasswordAt: new Date().toISOString() },
     });
     if (updateError) {
       console.error("[referee-auth] reset identifiants :", updateError.message);
@@ -299,7 +299,7 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
     password,
     email_confirm: true,
     // Mot de passe provisoire : changement imposé à la première connexion (proxy.ts).
-    app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true },
+    app_metadata: { role: "ARBITRE", refereeId: referee.id, mustChangePassword: true, mustChangePasswordAt: new Date().toISOString() },
     user_metadata: { name: `${referee.firstName} ${referee.lastName}` },
   });
   if (createError || !created.user) {
@@ -308,4 +308,20 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
   }
   await markProfileAsReferee(created.user.id, referee.id);
   return { ok: true, login, password, created: true };
+}
+
+/** Durée de validité d'un mot de passe provisoire (identifiants envoyés sur WhatsApp) tant qu'il n'a pas été changé. */
+export const PROVISIONAL_PASSWORD_HOURS = 72;
+
+/**
+ * Mot de passe provisoire jamais changé et généré il y a plus de 72 h : il ne
+ * doit plus permettre de se connecter (un message qui traîne dans WhatsApp
+ * devient inutile). Les comptes antérieurs à cette règle (sans date) ne sont
+ * pas concernés.
+ */
+export function isProvisionalPasswordExpired(appMetadata: Record<string, unknown> | undefined | null): boolean {
+  if (!appMetadata || appMetadata.mustChangePassword !== true) return false;
+  const at = typeof appMetadata.mustChangePasswordAt === "string" ? Date.parse(appMetadata.mustChangePasswordAt) : NaN;
+  if (Number.isNaN(at)) return false;
+  return Date.now() - at > PROVISIONAL_PASSWORD_HOURS * 3_600_000;
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { resolveLoginEmail } from "@/lib/referee-auth";
+import { PROVISIONAL_PASSWORD_HOURS, isProvisionalPasswordExpired, resolveLoginEmail } from "@/lib/referee-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +19,12 @@ export default async function RefereeLoginPage({
     const email = await resolveLoginEmail(identifier);
     if (!email) redirect("/espace/connexion?error=identifiants");
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) redirect("/espace/connexion?error=identifiants");
+    if (isProvisionalPasswordExpired(data.user?.app_metadata)) {
+      await supabase.auth.signOut();
+      redirect("/espace/connexion?error=provisoire");
+    }
     redirect("/espace");
   }
 
@@ -32,6 +36,12 @@ export default async function RefereeLoginPage({
 
         {error === "identifiants" && (
           <p className="mb-4 text-sm text-[var(--danger)]">Identifiants incorrects.</p>
+        )}
+        {error === "provisoire" && (
+          <p className="mb-4 text-sm text-[var(--danger)]">
+            Ce mot de passe provisoire a expiré ({PROVISIONAL_PASSWORD_HOURS} h sans être changé). Utilisez « Mot de passe
+            oublié ? » ci-dessous, ou demandez de nouveaux identifiants à votre répartiteur.
+          </p>
         )}
         {error === "lien" && (
           <p className="mb-4 text-sm text-[var(--danger)]">
