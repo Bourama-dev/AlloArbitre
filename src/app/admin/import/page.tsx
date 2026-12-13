@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { parseMatchesWorkbook, importMatches } from "@/lib/import-matches";
 import { backfillMissingCoordinates } from "@/lib/geocoding-backfill";
+import { runDesignationControls } from "@/lib/controls";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SubmitButton } from "@/components/submit-button";
@@ -37,6 +38,20 @@ async function submit(formData: FormData) {
     // Nouveaux gymnases : géocodés tout de suite, sinon distances et temps de
     // trajet sont estimés au pire cas et bloquent des désignations. Un échec
     // (clé absente, quota) ne fait pas échouer l'import : le bouton reste là.
+    // Un import peut changer la date, l'heure ou les équipes d'un match déjà
+    // désigné : on revérifie les désignations à venir (60 jours) avec les règles.
+    if (summary.updated > 0) {
+      try {
+        const from = new Date();
+        from.setUTCHours(0, 0, 0, 0);
+        const to = new Date(from);
+        to.setUTCDate(from.getUTCDate() + 60);
+        const { issues } = await runDesignationControls(from, to);
+        params.set("controlIssues", String(issues.length));
+      } catch (err) {
+        console.error("[import] contrôles :", err instanceof Error ? err.message : err);
+      }
+    }
     if (process.env.GOOGLE_MAPS_API_KEY) {
       try {
         const geo = await backfillMissingCoordinates();
@@ -104,6 +119,7 @@ export default async function ImportMatchsPage({
     autoGeoMatches?: string;
     autoGeoFailed?: string;
     autoGeoError?: string;
+    controlIssues?: string;
   }>;
 }) {
   const user = await getCurrentUser();
@@ -197,6 +213,17 @@ export default async function ImportMatchsPage({
                   ? "Le géocodage automatique n'a pas pu se faire : lancez-le à l'étape 2."
                   : `${params.autoGeoFailed} gymnase(s) introuvable(s) : voir l'étape 2 ou corriger l'adresse du match.`}
               </p>
+            )}
+            {params.controlIssues && params.controlIssues !== "0" && (
+              <Link
+                href="/controles?jours=60"
+                className="block rounded-lg bg-[var(--warning-bg)] text-[var(--warning)] text-sm px-3 py-2 hover:underline"
+              >
+                ⚠ {params.controlIssues} désignation(s) à revoir après cet import (horaire, équipe ou règle) →
+              </Link>
+            )}
+            {params.controlIssues === "0" && (
+              <p className="text-sm text-[var(--success)]">Désignations à venir revérifiées : aucune à revoir.</p>
             )}
             <Link href="/matchs" className="btn btn-secondary text-sm inline-block">
               Voir les matchs
