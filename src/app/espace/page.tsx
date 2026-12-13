@@ -268,7 +268,7 @@ export default async function RefereeSpacePage({
   };
 
   return (
-    <div className={`max-w-xl mx-auto space-y-6 ${me.isStaff ? "" : "pb-24"}`}>
+    <div className={`max-w-xl mx-auto space-y-6 ${me.isStaff ? "" : "pb-24 lg:pb-0 lg:pt-12"}`}>
       {saved && <AlertToast message="Disponibilités enregistrées. Merci !" variant="success" />}
       {error && <AlertToast message={decodeURIComponent(error)} variant="error" />}
       {mdp && <AlertToast message="Mot de passe enregistré." variant="success" />}
@@ -290,7 +290,7 @@ export default async function RefereeSpacePage({
       </div>
 
       {!me.isStaff && (
-        <details open={!!motdepasse} className="card p-4" id="sec-compte">
+        <details open={!!motdepasse} className="card p-4 scroll-mt-4 lg:scroll-mt-20" id="sec-compte">
           <summary className="cursor-pointer text-sm font-semibold">
             {motdepasse ? "Choisissez votre mot de passe" : "Changer mon mot de passe"}
           </summary>
@@ -323,7 +323,7 @@ export default async function RefereeSpacePage({
         </details>
       )}
 
-      <div className="space-y-3 scroll-mt-4" id="sec-dispos">
+      <div className="space-y-3 scroll-mt-4 lg:scroll-mt-20" id="sec-dispos">
         <h2 className="text-sm font-bold">Mes disponibilités</h2>
         {periods.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">Aucune période de saisie ouverte pour le moment.</p>
@@ -332,7 +332,7 @@ export default async function RefereeSpacePage({
         )}
       </div>
 
-      <div className="space-y-3 scroll-mt-4" id="sec-matchs">
+      <div className="space-y-3 scroll-mt-4 lg:scroll-mt-20" id="sec-matchs">
         <h2 className="text-sm font-bold">Mes prochaines désignations ({upcoming.length})</h2>
         {upcoming.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">Aucune désignation à venir.</p>
@@ -373,7 +373,7 @@ export default async function RefereeSpacePage({
         )}
       </div>
 
-      <div className="space-y-3 scroll-mt-4" id="sec-suivi">
+      <div className="space-y-3 scroll-mt-4 lg:scroll-mt-20" id="sec-suivi">
         <h2 className="text-sm font-bold">Mon suivi · saison {seasonStats.season.label}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
