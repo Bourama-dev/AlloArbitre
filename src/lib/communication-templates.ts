@@ -89,6 +89,44 @@ Pour les autres, c'est rapide (2 minutes) : 👉 {{LIEN}}
 
 Merci à tous ! 🏀`,
   },
+  {
+    id: "installation",
+    title: "Ajout à l'écran d'accueil",
+    when: "À envoyer avant le message sur les notifications (indispensable sur iPhone).",
+    text: `📲 AlloArbitre sur votre écran d'accueil !
+
+Bonjour à tous,
+
+Vous pouvez maintenant installer AlloArbitre comme une application, avec son icône sur votre téléphone :
+
+👉 Ouvrez {{LIEN}} et appuyez sur « Ajouter à l'écran d'accueil ».
+
+• Android : confirmez « Installer », c'est tout.
+• iPhone : dans Safari, appuyez sur le bouton Partager ⬆️ puis « Sur l'écran d'accueil » → Ajouter.
+
+Ensuite, ouvrez AlloArbitre directement depuis l'icône : plein écran, plus rapide, et indispensable sur iPhone pour recevoir les notifications.
+
+Merci ! 🏀`,
+  },
+  {
+    id: "notifications",
+    title: "Notifications de désignation",
+    when: "Après le message sur l'ajout à l'écran d'accueil.",
+    text: `🔔 Recevez vos désignations en notification !
+
+Bonjour à tous,
+
+AlloArbitre peut maintenant vous prévenir directement sur votre téléphone quand vous êtes désigné sur un match.
+
+Pour l'activer :
+1️⃣ Ouvrez AlloArbitre (sur iPhone : depuis l'icône ajoutée à l'écran d'accueil, c'est obligatoire).
+2️⃣ Dans votre espace, appuyez sur « Activer les notifications ».
+3️⃣ Acceptez quand votre téléphone vous le demande.
+
+C'est à faire une fois par appareil. Vous recevrez ensuite le jour, l'heure, la division, les équipes et le gymnase de chaque nouvelle désignation.
+
+Un souci ? Écrivez-moi. 🏀`,
+  },
 ];
 
 /** Relance individuelle (message privé), générée pour chaque arbitre sans compte. */
