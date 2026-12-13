@@ -54,6 +54,28 @@ async function markProfileAsReferee(userId: string, refereeId: string) {
   if (error) console.error("[referee-auth] profil arbitre :", error.message);
 }
 
+/**
+ * Adresse du compte de connexion d'un arbitre. Son propre compte s'il existe
+ * déjà (rattaché à sa fiche). Sinon l'e-mail de la fiche, sauf s'il sert déjà
+ * au compte de quelqu'un d'autre (frère et sœur, parent qui partage son
+ * adresse) : dans ce cas une adresse technique propre à l'arbitre, pour ne
+ * jamais créer de lien ou de mot de passe sur le compte d'une autre personne.
+ */
+async function accountEmailFor(referee: RefereeRow): Promise<{ email: string; existingUserId: string | null }> {
+  const { data: own, error } = await supabaseAdmin
+    .from("Profile")
+    .select("id, email")
+    .eq("refereeId", referee.id)
+    .eq("role", "ARBITRE")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (own) return { email: own.email as string, existingUserId: own.id as string };
+  const email = loginEmailOf(referee);
+  if (await findAuthUserId(email)) return { email: `arbitre-${referee.id}@alloarbitre.invalid`, existingUserId: null };
+  return { email, existingUserId: null };
+}
+
 async function findAuthUserId(email: string): Promise<string | null> {
   const { data, error } = await supabaseAdmin.from("Profile").select("id").ilike("email", email).limit(1).maybeSingle();
   if (error) throw error;
@@ -100,8 +122,8 @@ export async function activateRefereeAccount(license: string, birthDate: string,
   if (!check.ok) return check;
   const referee = check.referee;
 
-  const email = loginEmailOf(referee);
-  if (await findAuthUserId(email)) {
+  const { email, existingUserId } = await accountEmailFor(referee);
+  if (existingUserId) {
     return {
       ok: false,
       error: "Ce compte est déjà activé : connectez-vous avec votre mot de passe. Oublié ? Demandez un lien personnel à votre répartiteur.",
@@ -160,9 +182,9 @@ export async function createPersonalLink(refereeId: string, baseUrl: string): Pr
   if (error) throw error;
   if (!data) return { ok: false, error: "Arbitre introuvable." };
   const referee = data as RefereeRow;
-  const email = loginEmailOf(referee);
+  const { email, existingUserId } = await accountEmailFor(referee);
 
-  if (!(await findAuthUserId(email))) {
+  if (!existingUserId) {
     const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,
       email_confirm: true,
@@ -271,10 +293,7 @@ export async function createRefereeCredentials(refereeId: string): Promise<Crede
     return { ok: true, login, password, created: false };
   }
 
-  const email = loginEmailOf(referee);
-  if (await findAuthUserId(email)) {
-    return { ok: false, error: "Cette adresse e-mail est déjà utilisée par un autre compte (staff ?). Modifiez l'e-mail de la fiche." };
-  }
+  const { email } = await accountEmailFor(referee);
   const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
     email,
     password,
