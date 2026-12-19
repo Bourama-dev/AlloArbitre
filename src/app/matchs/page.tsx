@@ -139,6 +139,14 @@ export default async function MatchesPage({
               Importer un fichier
             </Link>
           )}
+          <a
+            href={`/api/export-fbi?du=${start.toISOString().slice(0, 10)}&au=${new Date(end.getTime() - 86_400_000).toISOString().slice(0, 10)}`}
+            download
+            className="btn btn-secondary"
+            title="Désignations de la semaine affichée, à déposer dans l'extension FBI"
+          >
+            Exporter pour FBI
+          </a>
           <Link href="/matchs/nouveau" className="btn btn-primary">
             + Nouveau match
           </Link>
