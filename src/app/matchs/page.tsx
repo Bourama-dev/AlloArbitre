@@ -147,6 +147,14 @@ export default async function MatchesPage({
           >
             Exporter pour FBI
           </a>
+          <a
+            href="/extension-fbi-alloarbitre.zip"
+            download
+            className="btn-ghost text-sm"
+            title="Extension Chrome qui saisit dans FBI le fichier exporté (à installer une fois)"
+          >
+            Extension FBI
+          </a>
           <Link href="/matchs/nouveau" className="btn btn-primary">
             + Nouveau match
           </Link>

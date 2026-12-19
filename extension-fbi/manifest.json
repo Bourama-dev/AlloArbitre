@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "AlloArbitre → FBI",
+  "version": "1.0.0",
+  "description": "Saisit dans FBI les désignations exportées depuis AlloArbitre.",
+  "content_scripts": [
+    {
+      "matches": ["https://extranet.ffbb.com/fbi/rechercherDesignation.fbi*"],
+      "js": ["content.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
